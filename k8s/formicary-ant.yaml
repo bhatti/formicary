@@ -67,12 +67,13 @@ data:
                 reconnect_min_delay: 1s
                 reconnect_max_delay: 30s
         s3:
-            endpoint: "QUEEN_HOST:QUEEN_S3_PORT"
-            # QUEEN_S3_PORT: use 4443 when connecting to EC2 (external port → DNAT → pod:19000)
-            access_key_id: localkey
-            secret_access_key: localsecret
-            region: us-west-2
-            bucket: formicary-artifacts
+            # Default endpoint is QUEEN_HOST:QUEEN_S3_PORT (4443 on EC2: external port → DNAT → pod:19000);
+            # set ANT_S3_ENDPOINT/USE_SSL/REGION/BUCKET in setup-ant-worker.sh to use any S3 service.
+            endpoint: "ANT_S3_ENDPOINT"
+            useSSL: ANT_S3_USE_SSL
+            # Credentials come from the COMMON_S3_* env vars below (secret formicary-ant-credentials).
+            region: ANT_S3_REGION
+            bucket: ANT_S3_BUCKET
     tags: ["docker", "kubernetes", "shell", "builder"]
     methods:
         - KUBERNETES
@@ -153,9 +154,15 @@ spec:
                   name: formicary-ant-credentials
                   key: buffer-db-path
             - name: COMMON_S3_ACCESS_KEY_ID
-              value: localkey
+              valueFrom:
+                secretKeyRef:
+                  name: formicary-ant-credentials
+                  key: s3-access-key-id
             - name: COMMON_S3_SECRET_ACCESS_KEY
-              value: localsecret
+              valueFrom:
+                secretKeyRef:
+                  name: formicary-ant-credentials
+                  key: s3-secret-access-key
           resources:
             requests:
               cpu: "200m"

@@ -39,6 +39,18 @@
 #       --dry-run        Print what would happen without making changes
 #   -h, --help
 #
+# ENVIRONMENT OVERRIDES (all optional; defaults match the bundled EC2 queen)
+#   ANT_TLS_SKIP_VERIFY   true|false   Skip queen TLS verification
+#                                      (default: true for https, false for http;
+#                                       set false when the queen has a real cert)
+#   QUEEN_PORT                         Queen port (default 443 https / 7777 http)
+#   ANT_S3_ENDPOINT       host[:port]  Artifact store (default QUEEN_HOST:QUEEN_S3_PORT)
+#   ANT_S3_USE_SSL        true|false   TLS to the artifact store (default false)
+#   ANT_S3_REGION / ANT_S3_BUCKET      (default us-west-2 / formicary-artifacts)
+#   ANT_S3_ACCESS_KEY_ID / ANT_S3_SECRET_ACCESS_KEY
+#                                      (default localkey / localsecret)
+#   Any of these may also be exported in ~/.zshrc or ~/.bashrc.
+#
 # EXAMPLES
 #   setup-ant-worker.sh                     # full auto setup
 #   setup-ant-worker.sh github              # GitHub only
@@ -74,6 +86,14 @@ ANT_IMAGE_PULL_POLICY="Always"
 NAMESPACE="default"
 KUBE_CONTEXT="${KUBE_CONTEXT:-}"
 ANT_TLS_SKIP_VERIFY="${ANT_TLS_SKIP_VERIFY:-}"
+# Artifact storage (S3). Left empty here and defaulted after autodetect (see
+# "Derived settings") so values exported in ~/.zshrc are still picked up.
+ANT_S3_ENDPOINT="${ANT_S3_ENDPOINT:-}"
+ANT_S3_USE_SSL="${ANT_S3_USE_SSL:-}"
+ANT_S3_REGION="${ANT_S3_REGION:-}"
+ANT_S3_BUCKET="${ANT_S3_BUCKET:-}"
+ANT_S3_ACCESS_KEY_ID="${ANT_S3_ACCESS_KEY_ID:-}"
+ANT_S3_SECRET_ACCESS_KEY="${ANT_S3_SECRET_ACCESS_KEY:-}"
 SKIP_WORKER=false
 DRY_RUN=false
 CHECK_ONLY=false
@@ -148,6 +168,9 @@ _autodetect_var() {
 
 # QUEEN_IP must come first so FORMICARY_URL="https://${QUEEN_IP}.nip.io" expands correctly
 for _cred_var in QUEEN_IP FORMICARY_TOKEN FORMICARY_URL \
+                 QUEEN_PORT ANT_TLS_SKIP_VERIFY \
+                 ANT_S3_ENDPOINT ANT_S3_USE_SSL ANT_S3_REGION ANT_S3_BUCKET \
+                 ANT_S3_ACCESS_KEY_ID ANT_S3_SECRET_ACCESS_KEY \
                  GH_TOKEN GH_ORG GH_REPO SSH_PRIVATE_KEY \
                  JIRA_API_TOKEN JIRA_EMAIL JIRA_BASE_URL JIRA_HOST \
                  BITBUCKET_TOKEN BITBUCKET_USERNAME BITBUCKET_WORKSPACE \
@@ -194,6 +217,15 @@ fi
 [[ -z "${ANT_TLS_SKIP_VERIFY}" ]] && {
   [[ "${ANT_WS_SCHEME}" == "wss" ]] && ANT_TLS_SKIP_VERIFY="true" || ANT_TLS_SKIP_VERIFY="false"
 }
+
+# Artifact storage defaults: the queen's embedded SeaweedFS, exactly as before.
+# Override ANT_S3_* to point the ant at any S3-compatible service (e.g. AWS S3).
+[[ -z "${ANT_S3_ENDPOINT}"          ]] && ANT_S3_ENDPOINT="${QUEEN_HOST}:${QUEEN_S3_PORT}"
+[[ -z "${ANT_S3_USE_SSL}"           ]] && ANT_S3_USE_SSL="false"
+[[ -z "${ANT_S3_REGION}"            ]] && ANT_S3_REGION="us-west-2"
+[[ -z "${ANT_S3_BUCKET}"            ]] && ANT_S3_BUCKET="formicary-artifacts"
+[[ -z "${ANT_S3_ACCESS_KEY_ID}"     ]] && ANT_S3_ACCESS_KEY_ID="localkey"
+[[ -z "${ANT_S3_SECRET_ACCESS_KEY}" ]] && ANT_S3_SECRET_ACCESS_KEY="localsecret"
 
 # kubectl wrapper for consistent context targeting
 KUBECTL_CONTEXT_FLAG=""
@@ -261,6 +293,7 @@ _trackers="${_trackers# }"
 hdr "Formicary Ant Worker Setup"
 printf "  Queen:      %s:%s  (S3: %s)\n"  "${QUEEN_HOST}" "${QUEEN_PORT}" "${QUEEN_S3_PORT}"
 printf "  WS:         %s  TLS-skip: %s\n" "${ANT_WS_SCHEME}" "${ANT_TLS_SKIP_VERIFY}"
+printf "  S3:         %s  bucket: %s  ssl: %s\n" "${ANT_S3_ENDPOINT}" "${ANT_S3_BUCKET}" "${ANT_S3_USE_SSL}"
 printf "  Image:      %s  (pull: %s)\n"   "${ANT_IMAGE}" "${ANT_IMAGE_PULL_POLICY}"
 printf "  Namespace:  %s  Context: %s\n"  "${NAMESPACE}" \
   "${KUBE_CONTEXT:-$(command kubectl config current-context 2>/dev/null || echo default)}"
@@ -317,6 +350,8 @@ if ! ${SKIP_WORKER}; then
     "--from-literal=queen-host=${QUEEN_HOST}"
     "--from-literal=queue-token=${FORMICARY_TOKEN}"
     "--from-literal=buffer-db-path=${BUFFER_DB_PATH}"
+    "--from-literal=s3-access-key-id=${ANT_S3_ACCESS_KEY_ID}"
+    "--from-literal=s3-secret-access-key=${ANT_S3_SECRET_ACCESS_KEY}"
     --save-config --dry-run=client -o yaml
   )
   if ${DRY_RUN}; then
@@ -334,6 +369,10 @@ if ! ${SKIP_WORKER}; then
     -e "s|QUEEN_HOST|${QUEEN_HOST}|g" \
     -e "s|QUEEN_PORT|${QUEEN_PORT}|g" \
     -e "s|QUEEN_S3_PORT|${QUEEN_S3_PORT}|g" \
+    -e "s|ANT_S3_ENDPOINT|${ANT_S3_ENDPOINT}|g" \
+    -e "s|ANT_S3_USE_SSL|${ANT_S3_USE_SSL}|g" \
+    -e "s|ANT_S3_REGION|${ANT_S3_REGION}|g" \
+    -e "s|ANT_S3_BUCKET|${ANT_S3_BUCKET}|g" \
     -e "s|ANT_WS_SCHEME|${ANT_WS_SCHEME}|g" \
     -e "s|ANT_TLS_SKIP_VERIFY|${ANT_TLS_SKIP_VERIFY}|g" \
     -e "s|ANT_IMAGE_PULL_POLICY|${ANT_IMAGE_PULL_POLICY}|g" \

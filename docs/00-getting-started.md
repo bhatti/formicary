@@ -95,6 +95,12 @@ export FORMICARY_URL="https://<host>"
 export FORMICARY_TOKEN="eyJhbGci..."   # paste your token here
 ```
 
+> **Queen behind a load balancer with a valid certificate, or artifacts in S3?** The worker script
+> defaults to the bundled EC2 queen (self-signed certificate, embedded SeaweedFS on port 4443).
+> Override with optional `~/.zshrc` exports such as `ANT_TLS_SKIP_VERIFY=false`, `ANT_S3_ENDPOINT`,
+> `ANT_S3_USE_SSL` and `ANT_S3_BUCKET`. See
+> [Connecting to a queen behind a real certificate or external S3](ant-worker-setup.md#connecting-to-a-queen-behind-a-real-certificate-or-external-s3).
+
 ### 2.3 Export Credentials
 
 Add all required credentials to `~/.zshrc`. The worker setup scripts autodetect these — no manual sourcing needed.

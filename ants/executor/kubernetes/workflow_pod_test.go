@@ -115,7 +115,8 @@ func Test_AiSkillDindPodSharesTheWorkspaceWithTheDaemon(t *testing.T) {
 	require.Equal(t, "tcp://localhost:2375", envOf(main, "DOCKER_HOST"))
 	// every container gets DOCKER_HOST; the daemon must start without it or it would be pointed at itself
 	require.Equal(t, []string{"env", "-u", "DOCKER_HOST"}, dind.Command)
-	require.Equal(t, []string{"dockerd-entrypoint.sh"}, dind.Args)
+	// classic overlay2 store: the containerd store drops other platforms' blobs on `docker save`
+	require.Equal(t, []string{"dockerd-entrypoint.sh", "--feature", "containerd-snapshotter=false"}, dind.Args)
 }
 
 func Test_AiSkillWithoutDindHasNoDaemon(t *testing.T) {

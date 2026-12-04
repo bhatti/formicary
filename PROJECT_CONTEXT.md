@@ -203,6 +203,24 @@ All PR reports (`pr-risk`, `prs`, `open-prs`, `mq`, `pr-audit`, `code-audit`) re
 
 ---
 
+## Review Core
+
+**Shared review core** (`you-got-skills/skills/shared/`, each used by `Read`, never copied): `review-scaffold.md` (stance, scale, finding format, verdict; pulls in `review-signal-rules.md` and `review-proof.md`), `review-intent.md`, `review-synthesis.md` (discard rules + `reports/findings_discarded.md`, adjacent issues = problems in files outside the PR, never in the verdict), `review-env-matrix.md`, `review-feedback-loop.md` (agreed / dismissed / missed, promote at 3 repeats), `findings-schema.md` (the one findings.json shape, with `in_pr`, `evidence`, `comment`, `claims`, base/head SHAs). Proof standard: pin base/head SHAs, reproduce on unmodified base and head or it is a Question, steelman the author, benchmarks at least 3 runs, claim ledger. `ygs-review-deep` has 13 specialists (new: state-machines, data-migration, api-contract, red-team, simplification). Reviews never post; they write `reports/review.md` and `findings.json`.
+
+**Skill-library guards** (`ai-dev-tools/tests/test_ygs_skill_library.py`, runs over EVERY skill): description starts with "Use when" (internal formatters with `disable-model-invocation: true` exempt), 260-line budget (ceilings for the five old oversize skills can only go down), README registration, and the key gotcha: **the inliner only resolves `Read \`...shared/x.md\``; the text after the path up to the first period is swallowed, so put the explanation after the period. A bare mention never reaches the prompt** (the test runs the real inliner). Also: no private words in the public library, no restated reviewer stance, no unused shared file.
+
+**QA** (`ygs-qa`, `scripts/qa`): `--repro` mode (issue + one baseline; cases carry `repro_phase` setup/control/upgrade/defect and `repro_gating`; REPRODUCED only if every gating case passed with evidence, else INCONCLUSIVE; `repro: true` was removed), FIX VERIFIED/FIX NOT VERIFIED/BASELINE_GAP deltas, Gate 1 (HTTP codes in `expected` need assertions, `evidence_apis`, problem+solution, `--instructions` coverage) and Gate 2 (a PASS without recorded evidence is inconclusive), `required_checkpoints`, `fixed_patterns`, `scripts/qa/run_common.py` (rotation to `previous/`, `.lock`, `failure.json`, `prepare`), Slack route `repro <issue-url> --baseline-url ...` (args_prefix `ygs-qa --repro`). Gotchas found by the pod tests: (1) a UI `expect_*` that times out was classified as a baseline-infrastructure timeout, so a baseline missing the feature could never be FIXED; `ui_runner` now records "expectation not met" (a product failure), while an action timeout stays "step failed"; (2) `--repro` is the first argument after the skill name, so `flags.infer_repo_url` clones no repo for it: `--baseline-ref` runs need `--repo`.
+
+**Workflow fixes:** `ygs-implement` used to write tests after the code; it is test-first now through `shared/tdd-loop.md` (new `ygs-tdd`, `ygs-plan` with `shared/task-plan.md` and a mandatory Out of scope list, subagent-driven mode in `ygs-parallel`).
+
+**Guard rail** (`ai-dev-tools/scripts/guard`, `docs/guard.md`, `ygs-guard`): a Claude Code PreToolUse hook (exit 2 blocks) that stops destructive Bash and Write/Edit outside `/workspace` and `/tmp`. `write_bedrock_settings` installs it in task pods only: the command is `cd /app && ...`, and `/app` exists only in the image, so on a developer machine it is NOT installed (it once broke every Bash call locally with "cd: /app: No such file or directory" because tests wrote it into the real `~/.claude/settings.json`). The policy is a trusted file (`YGS_GUARD_POLICY`, `~/.claude/ygs-guard.json`), never the cloned repo's `.ygs/guard.json`; a malformed trusted policy blocks everything. `YGS_GUARD=0` disables it.
+
+**Test hermeticity:** `tests/conftest.py` autouse `_hermetic_home` gives every test a throwaway HOME, marks skills as installed (no network clone, no settings write) and sets `GIT_CONFIG_GLOBAL=/dev/null` so no test can reach the developer's `~/.claude` or git credential helper (the macOS keychain helper ignores HOME).
+
+**Process gotchas:** never let a delegated agent rewrite a file with a slice-to-end-of-file edit (one truncated `post_pr_audit.py`; it was recovered from the published image because git is off limits; verify the tail against your own working tree). Pod tests must be run after unit tests, they caught three bugs unit tests could not. The pod test `review-skill-loading` clones skills from GitHub `main`, so it checks the pushed skills, not local ones.
+
+---
+
 ## Slack Routing
 
 Three-tier dispatch in `scripts/slack/router.py`:
@@ -534,16 +552,6 @@ The fuzz task then downloads an empty recordings directory, discovers 0 endpoint
 - **Service containers do NOT automatically inherit the main container's volumes.** Always add `volumes:` to any service that needs to share a filesystem with the main container.
 
 ---
-
-## Open Work (reviewed 2026-10-26)
-
-The September pending lists were checked against the code: the PR-audit data-quality items are done (`review_decision` is derived from the reviews, `create_skill_pr.py` clones through `clone_by_tracker` and exits non-zero on failure, `create_ygs_pr.py` exists, and `jira/learn.py` / `gh/learn.py` fetch the single-PR context for the post-merge health check). Still open or unverified, in the order they matter:
-- `poll-pr` expects `/workspace/{issue_id}/pr.json`; pr-audit does not create that directory (verify with the pr-audit e2e before relying on the feedback loop)
-- `implement https://github.com/...` without a `gh` keyword still falls to `ai-jira-implement`; needs URL-based routing in `router.py`, not Go logic
-- S3/seaweedfs port 4443 DNAT does not forward to pods
-- `synthesize.py` loads `ygs-standup` without `inline_shared_refs` (`scripts/common/skills.py`); the skill's `shared/` reads are not inlined into the standup prompt
-- E2E through Formicary of the ticket-readiness and standup-points changes (pod tests and unit tests pass; the model steps need the pushed skills and a rebuilt image)
-- Replace `MaxLimits api.ResourceList` with a string-based `ResourceConfig` (see the `max_limits` bug above)
 
 ### Completed — ai-skill / ai-parallel-test Fan-Out Fixes (2026-09-24)
 

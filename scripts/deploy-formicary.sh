@@ -56,6 +56,7 @@ FORMICARY_VERSION="${FORMICARY_VERSION:-0.1.$(git -C "${REPO_ROOT}" rev-list --c
 
 log()  { echo "▶ $*"; }
 ok()   { echo "  ✓ $*"; }
+warn() { echo "  ⚠ $*" >&2; }
 fail() { echo "  ✗ ERROR: $*" >&2; exit 1; }
 
 while [[ $# -gt 0 ]]; do

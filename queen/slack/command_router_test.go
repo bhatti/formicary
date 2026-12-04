@@ -673,7 +673,7 @@ func Test_MQ_Route_TargetAlias_EndToEnd(t *testing.T) {
 	require.Equal(t, "https://bitbucket.org/ws/repo/src/dev/", repoUrl)
 }
 
-// TestShippedRoutes_TicketSkills loads the real docs/examples/slack-routes.json: the sprint-ready and enrich shortcuts run the
+// TestShippedRoutes_TicketSkills loads the real docs/examples/slack-routes.json: the sprint-ready, enrich and repro shortcuts run the
 // ai-skill job with the right skill name in front of the user's arguments, for each tracker.
 func TestShippedRoutes_TicketSkills(t *testing.T) {
 	b, err := os.ReadFile("../../docs/examples/slack-routes.json")
@@ -691,6 +691,7 @@ func TestShippedRoutes_TicketSkills(t *testing.T) {
 		{`enrich-ticket https://github.com/acme/widgets/issues/42`, "ygs-enrich-ticket", ""},
 		{`gh enrich 42 --repo acme/widgets`, "ygs-enrich-ticket", "github"},
 		{`jira enrich PROJ-123`, "ygs-enrich-ticket", "jira"},
+		{`repro PROJ-123 --baseline-url https://staging.example.com`, "ygs-qa --repro", ""},
 	}
 	for _, c := range cases {
 		result, builtin, err := router.Route(c.text)
@@ -702,6 +703,9 @@ func TestShippedRoutes_TicketSkills(t *testing.T) {
 		require.Equal(t, c.skill, result.ArgsPrefix, c.text)
 		require.Equal(t, c.tracker, result.Params["DefaultTracker"], c.text)
 	}
+	result, _, err := router.Route(`repro PROJ-123 --baseline-url https://staging.example.com`)
+	require.NoError(t, err)
+	require.Equal(t, "ygs-qa --repro PROJ-123 --baseline-url https://staging.example.com", result.BoundArgs(result.Trailing))
 }
 
 // TestShippedRoutes_PrRisk loads the real docs/examples/slack-routes.json: pr-risk (and its scope aliases) run

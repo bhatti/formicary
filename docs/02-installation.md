@@ -124,6 +124,30 @@ docker volume rm formicary-data   # also deletes persistent data
 
 ---
 
+## Connecting a local ant worker to a hosted queen
+
+Whichever way the queen is hosted (EC2 + k3s above, or any Kubernetes cluster behind a load balancer),
+the ant worker runs on your machine and connects out to it. Everything is read from `~/.zshrc`:
+
+```bash
+export FORMICARY_URL="https://<queen-host>"
+export FORMICARY_TOKEN="<dashboard → Profile → API Tokens>"
+# Only when the queen has a valid certificate and/or artifacts live in S3:
+export ANT_TLS_SKIP_VERIFY="false"
+export ANT_S3_ENDPOINT="s3.us-west-2.amazonaws.com"
+export ANT_S3_USE_SSL="true"
+export ANT_S3_BUCKET="<bucket>"
+export ANT_S3_ACCESS_KEY_ID="..."
+export ANT_S3_SECRET_ACCESS_KEY="..."
+
+bash scripts/setup-ant-worker.sh --dry-run   # preview the rendered ant manifest
+bash scripts/setup-ant-worker.sh             # deploy
+```
+
+All `ANT_*` overrides are optional. See [Ant Worker Setup](ant-worker-setup.md) for the full list and defaults.
+
+---
+
 ## Option 3: Docker Compose
 
 ```bash

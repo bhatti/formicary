@@ -140,7 +140,7 @@ See [Job Definitions — Secrets vs Org Configs](../06-job-definitions.md#secret
 
 **Models are not configured here.** Claude model ids (default, `low`/`high` tiers, aliases such as `sonnet`/`opus`/`haiku`) live in one file, `ai-dev-tools/scripts/common/models.json`; no workflow or org config defines them. Override one run with `--model <alias|id>` on the `skill`, `adhoc` and `pr-audit` routes (the queen passes it as the `AiModel` parameter), or `AI_MODEL` / `AI_MODEL_TIER` on a job. Details: [ai-dev-tools configuration](https://github.com/bhatti/ai-dev-tools/blob/main/docs/configuration.md).
 
-**Ticket skills.** `@bot sprint-ready --sprint "<name>" --dry-run` (Jira) or `@bot gh sprint-ready --milestone "<name>"` grades every ticket and reports what is missing; `@bot enrich <url|KEY>` previews acceptance criteria and a plan, `--apply` writes them. These are shortcut routes (`args_prefix`) for the generic `ai-skill` job; the report goes to Slack as a short summary with a link to the full HTML/Markdown report. The sprint report also shows story points per lane (pending, in progress, review, done), carry-over and rollover; add `--capacity <points>` to compare the open load with the team's capacity. The standup shows the same lanes per sprint and per person. Details: `ai-dev-tools/docs/ticket-readiness.md`.
+**Ticket skills.** `@bot sprint-ready --sprint "<name>" --dry-run` (Jira) or `@bot gh sprint-ready --milestone "<name>"` grades every ticket and reports what is missing; `@bot enrich <url|KEY>` previews acceptance criteria and a plan, `--apply` writes them. These are shortcut routes (`args_prefix`) for the generic `ai-skill` job; the report goes to Slack as a short summary with a link to the full HTML/Markdown report. The sprint report also shows story points per lane (pending, in progress, review, done), carry-over and rollover; add `--capacity <points>` to compare the open load with the team's capacity. The standup shows the same lanes per sprint and per person. Details: `ai-dev-tools/docs/ticket-readiness.md`. **Bug reproduction.** `@bot repro <issue-url|KEY> --baseline-url <url>` runs `ygs-qa --repro`: it proves a reported bug on one baseline and answers REPRODUCED, NOT REPRODUCED or INCONCLUSIVE (a failed control case is never REPRODUCED); the report is not posted to the ticket or a PR. Details: `ai-dev-tools/docs/qa-and-flaky-skills.md`.
 
 **More credentials for skills.** Extra variables a skill needs (the app under test for `ygs-qa`, a private registry token, ...) go into the same secret: before `--create-k8s-secret` set `QA_USERNAME` / `QA_PASSWORD` / `QA_AUTH_HEADER` (stored automatically), `BITBUCKET_APP_PASSWORD`, or list other variable names in `EXTRA_SECRET_VARS="NPM_TOKEN FOO"` (see `secret-extras.sh`). `QA_*` and the names in `SKILL_ENV_PASSTHROUGH` are forwarded to the skill's shell; platform tokens are never given to the code under test.
 
@@ -684,13 +684,16 @@ Each developer registers their personal Formicary API token with the bot so thei
 
 ```bash
 # Step 1: connect your local Kubernetes cluster as an ant worker
-source ~/.zshrc   # loads FORMICARY_TOKEN, etc.
-export QUEEN_HOST="<QUEEN_IP_OR_HOSTNAME>"
+source ~/.zshrc   # loads FORMICARY_URL, FORMICARY_TOKEN, etc. (the script also autodetects them from ~/.zshrc)
 
 ./scripts/setup-ant-worker.sh \
-  --queen "$QUEEN_HOST" \
+  --server "$FORMICARY_URL" \
   --token "$FORMICARY_TOKEN"
 # Your ant registers with pod_label user=$USER — jobs route to your machine, not teammates'
+
+# Queen behind a valid TLS certificate and/or artifacts in S3? Add optional overrides to ~/.zshrc
+# (ANT_TLS_SKIP_VERIFY, ANT_S3_ENDPOINT, ANT_S3_USE_SSL, ANT_S3_BUCKET, ...), then preview with --dry-run.
+# See docs/ant-worker-setup.md#connecting-to-a-queen-behind-a-real-certificate-or-external-s3
 
 # Step 2: upload your workflow YAMLs and set your org configs
 ./scripts/setup-user-creds.sh                   # auto-detect tracker from env

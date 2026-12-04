@@ -385,6 +385,7 @@ endif
 test-scripts:
 	bash scripts/tests/test-k3s-host-prep.sh
 	bash scripts/tests/test-deploy-formicary.sh
+	bash scripts/tests/test-setup-ant-worker.sh
 
 # deploy-ant: deploy the ant worker to the local k8s cluster pointing at a remote queen.
 # Requires: FORMICARY_URL and FORMICARY_TOKEN env vars (same as deploy-ai-workflows.sh).

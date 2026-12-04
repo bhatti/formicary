@@ -124,6 +124,15 @@ export BITBUCKET_TOKEN="..."
 
 # Slack (bot token only — NOT the xapp- Socket Mode token)
 export SLACK_BOT_TOKEN="xoxb-..."
+
+# Optional: queen behind a valid certificate / artifacts in S3 (defaults suit the bundled EC2 queen).
+# Uncomment only what you need — see "Connecting to a queen behind a real certificate or external S3".
+# export ANT_TLS_SKIP_VERIFY="false"
+# export ANT_S3_ENDPOINT="s3.us-west-2.amazonaws.com"
+# export ANT_S3_USE_SSL="true"
+# export ANT_S3_BUCKET="my-formicary-artifacts"
+# export ANT_S3_ACCESS_KEY_ID="..."
+# export ANT_S3_SECRET_ACCESS_KEY="..."
 ```
 
 > **SSH_PRIVATE_KEY**: Must be the actual key **content**, not a file path.
@@ -257,6 +266,42 @@ isolation, jobs can carry additional `pod_labels` that must match the ant's labe
 Add `pod_labels` to a task's `container:` block and match them to the ant's
 `--methods` / label config. Org routing still applies first; tag routing is a
 secondary filter within the org.
+
+---
+
+## Connecting to a queen behind a real certificate or external S3
+
+By default `setup-ant-worker.sh` assumes the bundled EC2 queen: a self-signed
+certificate (TLS verification skipped), the queen on port 443, and artifacts in
+the queen's embedded SeaweedFS on port 4443. If your queen sits behind a load
+balancer with a valid certificate and stores artifacts in S3, override the
+defaults with environment variables (export them in the shell or in `~/.zshrc`):
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `ANT_TLS_SKIP_VERIFY` | `true` for https, `false` for http | Set `false` to verify the queen's certificate |
+| `QUEEN_PORT` | `443` (https) / `7777` (http) | Queen port |
+| `ANT_S3_ENDPOINT` | `<queen host>:<s3 port>` | Artifact store `host[:port]` |
+| `ANT_S3_USE_SSL` | `false` | Use TLS to the artifact store |
+| `ANT_S3_REGION` | `us-west-2` | S3 region |
+| `ANT_S3_BUCKET` | `formicary-artifacts` | S3 bucket |
+| `ANT_S3_ACCESS_KEY_ID` / `ANT_S3_SECRET_ACCESS_KEY` | `localkey` / `localsecret` | Artifact store credentials (stored in the `formicary-ant-credentials` secret) |
+
+```bash
+export FORMICARY_URL=https://queen.example.com
+export ANT_TLS_SKIP_VERIFY=false
+export ANT_S3_ENDPOINT=s3.us-west-2.amazonaws.com
+export ANT_S3_USE_SSL=true
+export ANT_S3_BUCKET=my-formicary-artifacts
+export ANT_S3_ACCESS_KEY_ID=...      # keep real keys out of shell history; prefer ~/.zshrc or a secrets manager
+export ANT_S3_SECRET_ACCESS_KEY=...
+./scripts/setup-ant-worker.sh --dry-run   # preview the rendered manifest first
+```
+
+Because the ant connects out to the queen (WebSocket `/ws/queue` with your API
+token), the queen's load balancer or proxy must let that connection through
+without an interactive login redirect, and must allow long-lived WebSocket
+connections.
 
 ---
 
