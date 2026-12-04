@@ -49,6 +49,10 @@
 #   ANT_S3_REGION / ANT_S3_BUCKET      (default us-west-2 / formicary-artifacts)
 #   ANT_S3_ACCESS_KEY_ID / ANT_S3_SECRET_ACCESS_KEY
 #                                      (default localkey / localsecret)
+#   ANT_HOST_ALIASES      name=ip[,name=ip]  Extra /etc/hosts entries for job pods. Job pods use public
+#                                      DNS (8.8.8.8), so private names (e.g. a Tailscale `ai` gateway) must be
+#                                      aliased. Default: the host of ANTHROPIC_BEDROCK_BASE_URL, resolved on
+#                                      this machine, when it is a name rather than an IP.
 #   Any of these may also be exported in ~/.zshrc or ~/.bashrc.
 #
 # EXAMPLES
@@ -94,6 +98,7 @@ ANT_S3_REGION="${ANT_S3_REGION:-}"
 ANT_S3_BUCKET="${ANT_S3_BUCKET:-}"
 ANT_S3_ACCESS_KEY_ID="${ANT_S3_ACCESS_KEY_ID:-}"
 ANT_S3_SECRET_ACCESS_KEY="${ANT_S3_SECRET_ACCESS_KEY:-}"
+ANT_HOST_ALIASES="${ANT_HOST_ALIASES:-}"
 SKIP_WORKER=false
 DRY_RUN=false
 CHECK_ONLY=false
@@ -171,6 +176,7 @@ for _cred_var in QUEEN_IP FORMICARY_TOKEN FORMICARY_URL \
                  QUEEN_PORT ANT_TLS_SKIP_VERIFY \
                  ANT_S3_ENDPOINT ANT_S3_USE_SSL ANT_S3_REGION ANT_S3_BUCKET \
                  ANT_S3_ACCESS_KEY_ID ANT_S3_SECRET_ACCESS_KEY \
+                 ANT_HOST_ALIASES ANTHROPIC_BEDROCK_BASE_URL \
                  GH_TOKEN GH_ORG GH_REPO SSH_PRIVATE_KEY \
                  JIRA_API_TOKEN JIRA_EMAIL JIRA_BASE_URL JIRA_HOST \
                  BITBUCKET_TOKEN BITBUCKET_USERNAME BITBUCKET_WORKSPACE \
@@ -226,6 +232,31 @@ fi
 [[ -z "${ANT_S3_BUCKET}"            ]] && ANT_S3_BUCKET="formicary-artifacts"
 [[ -z "${ANT_S3_ACCESS_KEY_ID}"     ]] && ANT_S3_ACCESS_KEY_ID="localkey"
 [[ -z "${ANT_S3_SECRET_ACCESS_KEY}" ]] && ANT_S3_SECRET_ACCESS_KEY="localsecret"
+
+# Host aliases for job pods (flow-style YAML list for the ConfigMap). Explicit ANT_HOST_ALIASES wins; otherwise
+# alias the LLM gateway host from ANTHROPIC_BEDROCK_BASE_URL using this machine's resolver, so no IP is hardcoded.
+_resolve_host_ip() {
+  python3 -c 'import socket,sys; print(socket.gethostbyname(sys.argv[1]))' "$1" 2>/dev/null || true
+}
+if [[ -z "${ANT_HOST_ALIASES}" && -n "${ANTHROPIC_BEDROCK_BASE_URL:-}" ]]; then
+  _gw_host="$(printf '%s' "${ANTHROPIC_BEDROCK_BASE_URL}" | sed -E 's|^[a-z]+://||; s|[/:].*||')"
+  if [[ -n "${_gw_host}" && ! "${_gw_host}" =~ ^[0-9.]+$ ]]; then
+    _gw_ip="$(_resolve_host_ip "${_gw_host}")"
+    if [[ -n "${_gw_ip}" ]]; then
+      ANT_HOST_ALIASES="${_gw_host}=${_gw_ip}"
+    else
+      warn "Cannot resolve ${_gw_host} (from ANTHROPIC_BEDROCK_BASE_URL); job pods will not resolve it either. Set ANT_HOST_ALIASES=${_gw_host}=<ip>"
+    fi
+  fi
+fi
+# Built-in dns1/dns2 alias is kept: setting any host_aliases replaces the ant's default list.
+_aliases_yaml="{ip: 8.8.8.8, hostnames: [dns1, dns2]}"
+IFS=',' read -ra _alias_pairs <<<"${ANT_HOST_ALIASES}"
+for _pair in "${_alias_pairs[@]:-}"; do
+  [[ "${_pair}" == *=* ]] || continue
+  _aliases_yaml="${_aliases_yaml}, {ip: ${_pair#*=}, hostnames: [${_pair%%=*}]}"
+done
+ANT_HOST_ALIASES_YAML="[${_aliases_yaml}]"
 
 # kubectl wrapper for consistent context targeting
 KUBECTL_CONTEXT_FLAG=""
@@ -375,6 +406,7 @@ if ! ${SKIP_WORKER}; then
     -e "s|ANT_S3_BUCKET|${ANT_S3_BUCKET}|g" \
     -e "s|ANT_WS_SCHEME|${ANT_WS_SCHEME}|g" \
     -e "s|ANT_TLS_SKIP_VERIFY|${ANT_TLS_SKIP_VERIFY}|g" \
+    -e "s|ANT_HOST_ALIASES|${ANT_HOST_ALIASES_YAML}|g" \
     -e "s|ANT_IMAGE_PULL_POLICY|${ANT_IMAGE_PULL_POLICY}|g" \
     -e "s|ANT_IMAGE|${ANT_IMAGE}|g" \
     "${ANT_TEMPLATE}" > "${_rendered}"

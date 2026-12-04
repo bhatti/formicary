@@ -27,7 +27,7 @@ metadata:
   name: formicary-ant
 rules:
   - apiGroups: [""]
-    resources: ["pods", "pods/log", "pods/exec", "configmaps", "secrets", "services"]
+    resources: ["pods", "pods/log", "pods/exec", "configmaps", "secrets", "services", "events"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   - apiGroups: ["batch"]
     resources: ["jobs"]
@@ -89,6 +89,9 @@ data:
         namespace: "default"
         allow_privilege_escalation: true
         dns_policy: cluster-first-with-host-net
+        # Rendered by setup-ant-worker.sh from ANT_HOST_ALIASES / the host of ANTHROPIC_BEDROCK_BASE_URL.
+        # Needed because dns_config below uses public resolvers that cannot resolve private names.
+        host_aliases: ANT_HOST_ALIASES
         dns_config:
             nameservers:
                 - 8.8.8.8
