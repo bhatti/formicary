@@ -238,14 +238,16 @@ fi
 _resolve_host_ip() {
   python3 -c 'import socket,sys; print(socket.gethostbyname(sys.argv[1]))' "$1" 2>/dev/null || true
 }
-if [[ -z "${ANT_HOST_ALIASES}" && -n "${ANTHROPIC_BEDROCK_BASE_URL:-}" ]]; then
-  _gw_host="$(printf '%s' "${ANTHROPIC_BEDROCK_BASE_URL}" | sed -E 's|^[a-z]+://||; s|[/:].*||')"
+if [[ -z "${ANT_HOST_ALIASES}" ]]; then
+  # Same default gateway URL as deploy-ai-workflows.sh, so both agree when the env var is not exported.
+  _gw_url="${ANTHROPIC_BEDROCK_BASE_URL:-${BEDROCK_URL:-http://ai/bedrock}}"
+  _gw_host="$(printf '%s' "${_gw_url}" | sed -E 's|^[a-z]+://||; s|[/:].*||')"
   if [[ -n "${_gw_host}" && ! "${_gw_host}" =~ ^[0-9.]+$ ]]; then
     _gw_ip="$(_resolve_host_ip "${_gw_host}")"
     if [[ -n "${_gw_ip}" ]]; then
       ANT_HOST_ALIASES="${_gw_host}=${_gw_ip}"
     else
-      warn "Cannot resolve ${_gw_host} (from ANTHROPIC_BEDROCK_BASE_URL); job pods will not resolve it either. Set ANT_HOST_ALIASES=${_gw_host}=<ip>"
+      warn "Cannot resolve ${_gw_host} (from ${_gw_url}); job pods will not resolve it either. Set ANT_HOST_ALIASES=${_gw_host}=<ip>"
     fi
   fi
 fi
@@ -329,6 +331,7 @@ printf "  Image:      %s  (pull: %s)\n"   "${ANT_IMAGE}" "${ANT_IMAGE_PULL_POLIC
 printf "  Namespace:  %s  Context: %s\n"  "${NAMESPACE}" \
   "${KUBE_CONTEXT:-$(command kubectl config current-context 2>/dev/null || echo default)}"
 printf "  Trackers:   %s\n"               "${_trackers:-none}"
+printf "  Host alias: %s\n"               "${ANT_HOST_ALIASES_YAML}"
 ${SKIP_WORKER} && printf "  Worker:     skip (--skip-worker)\n"
 ${DRY_RUN}     && printf "  Mode:       DRY RUN\n"
 sep
