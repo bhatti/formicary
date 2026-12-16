@@ -1,107 +1,133 @@
 # Formicary / ai-dev-tools / you-got-skills — PR Review Checklist
 
-Review all changes as a principal engineer/architect who must approve for production. Every item is a MUST.
+Review as a principal engineer who must approve for production. Every item is a MUST.
+Reviews serve responsibility, teamwork, rigor and empathy: the goal is a better artifact, not a gate.
 
-## 0. Plan completion
-- Make sure plan is fully implemented with prod grade quality, docs/*md, readme for you-got-skills, ai-dev-tools, docs/examples (under formicary) is updated, as well slack routes help/docs and configs are updated with the new prompt; make sure everything is fully tested, documented and reviewed. Make sure no PII, creds/tokens, private repo/internal projects are in public github repos.
+## 0. Plan Completion
 
+- Plan is fully implemented to prod grade: code, tests, docs, READMEs (you-got-skills, ai-dev-tools, `docs/examples`), Slack route help/docs, and configs for any new prompt
+- No TODOs without a tracked ticket, no unused flags
 
-## 1. Three-Repo Alignment & Design
+## 1. Design & Cross-Repo Alignment
 
-- MUST follow the edit order: `you-got-skills → ai-dev-tools → formicary` — skill protocol first, then scripts, then job YAMLs
-- MUST align with existing design, conventions, and implementation across all three repos — review existing code before changing anything
-- MUST review existing abstractions and functions before creating new ones — reuse first, no duplicates
-- MUST use deep modules not shallow (ref: softengbook.org/articles/deep-modules)
-- MUST ask: why is this change needed? Is there a simpler way? Are we changing someone else's code? Does the change make sense for that code or is it fixing a problem higher in the stack?
-- MUST encapsulate internal logic with clean, minimal interfaces — principle of least surprise
-- MUST not create circular imports
-- MUST keep code/scripts/docs/skills DRY, concise, and modular across all three repos
-- MUST all code be prod grade/modular/DRY not brittle hacky verbose, duplicated.
+- Edit order: `you-got-skills → ai-dev-tools → formicary` (skill protocol, then scripts, then job YAMLs)
+- Read existing code first; follow existing conventions; reuse existing abstractions — no duplicates
+- Ask: why is this change needed? Is there a simpler way? Are we patching someone else's code to hide a problem higher in the stack?
+- Deep modules (ref: softengbook.org/articles/deep-modules): small interfaces, encapsulated internals, least surprise
+- No circular imports
+- DRY, concise, modular across all three repos; no brittle, hacky, verbose or duplicated code
+- No dead code, unused variables, or backward-compat shims
+- No unrelated edits (code, comments, formatting)
 
-## 2. Tracker & Routing Correctness
+## 2. Complexity & Comprehensibility
 
-- MUST follow tracker resolution priority: `--tracker` flag > PR URL domain > `DEFAULT_TRACKER` from YAML
-- MUST call `_resolve_effective_tracker()` (or `resolve_tracker()`) BEFORE any code that branches on tracker
-- MUST NEVER use `{{.DefaultTracker}}` in tracker-specific YAMLs — hardcode `DEFAULT_TRACKER: "github"` or `"jira"` per variant
-- MUST NEVER put Jira env vars in GH YAMLs or vice versa
-- MUST set `pass_through_args: true` on routes where the target script owns its own flag parser (e.g., `ai-skill`)
-- MUST verify Slack routing is consistent for both GitHub and Bitbucket/Jira paths
-- MUST pass `repo_url` to `resolve_tracker()` when a `--repo` flag is present
+- Separate essential from accidental complexity: reduce or remove the latter (extra layers, speculative options, unused config knobs)
+- Code must be understandable from the code and its comments alone, without the author or an LLM
+- Non-obvious mechanisms (artifact transfer, tracker resolution, executor quirks) need a concise "why" comment; a subsystem change needs a short theory-of-operation header
+- Comments are concise and explain why, not what
+- Watch for accidentally quadratic behavior and designs that break on aberrant input
 
-## 3. YAML Job Definitions & Artifact Flow
+## 3. Tracker & Routing
 
-- MUST list all output files in `artifacts.paths:` — formicary only collects what's listed
-- MUST declare all data-producing tasks in `dependencies:` (artifacts are NOT transitive)
-- MUST include `FORMICARY_PUBLIC_URL` and `JOB_ID` env vars in report tasks for Slack artifact links
-- MUST ensure `filename` in `post_report()` matches the actual basename written to `reports/`
-- MUST keep `{{default ...}}` fallbacks and `job_variables` defaults in sync — inconsistency is misleading
-- MUST add the `touch /tmp/.adt_bootstrap_done` line AFTER the bootstrap line in every task's `script:` (os.execv kills inline code)
-- MUST add `volumes:` to any service that needs to share filesystem with the main container — services do NOT inherit main container volumes
-- MUST remember: `args:` and `env:` on services are silently ignored by formicary k8s executor — only `Command` is passed through
+- Tracker priority: `--tracker` flag > PR URL domain > `DEFAULT_TRACKER` from YAML
+- Call `_resolve_effective_tracker()` / `resolve_tracker()` BEFORE any code that branches on tracker; pass `repo_url` when `--repo` is present
+- NEVER use `{{.DefaultTracker}}` in tracker-specific YAMLs: hardcode `DEFAULT_TRACKER: "github"` or `"jira"`
+- NEVER mix Jira env vars into GH YAMLs or vice versa
+- `pass_through_args: true` on routes whose script owns its flag parser (e.g., `ai-skill`)
+- Slack routing is consistent for GitHub and Bitbucket/Jira paths
 
-## 4. Python Script Quality (ai-dev-tools)
+## 4. YAML Job Definitions & Artifact Flow
 
-- MUST `sys.exit(1)` on meaningful failures — silent exit 0 hides failures from formicary
-- MUST use `_load_skill_md()` + `_inline_shared_refs()` to embed skills in Claude prompts — NEVER invoke skills via the Skill tool in scripts
-- MUST gate all debug logs; no string interpolation in log messages
-- MUST not change log/error messages consumers may depend on
-- MUST not touch code or comments unrelated to the change
-- MUST remove all dead code, unused variables, backward-compatibility shims
-- MUST use concise comments — no filler; design speaks for itself
+- List every output in `artifacts.paths:`; formicary collects only what is listed
+- Declare all data-producing tasks in `dependencies:` (artifacts are NOT transitive)
+- Report tasks set `FORMICARY_PUBLIC_URL` and `JOB_ID`; `post_report()` `filename` matches the basename written to `reports/`
+- `{{default ...}}` fallbacks and `job_variables` defaults stay in sync
+- Add `touch /tmp/.adt_bootstrap_done` AFTER the bootstrap line in every task `script:` (os.execv kills inline code)
+- Services that share the filesystem need their own `volumes:` (not inherited); `args:`/`env:` on services are silently ignored: only `Command` is passed
 
-## 5. Go Code Quality (formicary)
+## 5. Code Quality
 
-- MUST run `make build && make test` before any deploy
-- MUST verify PUT API responses with GET — formicary PUT may return 200 but not persist
-- MUST not break existing Slack route parsing or `extractFlags` behavior
-- MUST keep `Service` struct changes backward-compatible — `ToContainer` only passes `Command`
+**Python (ai-dev-tools)**
+- `sys.exit(1)` on meaningful failures; silent exit 0 hides failures from formicary
+- Embed skills with `_load_skill_md()` + `_inline_shared_refs()`; never invoke the Skill tool in scripts
+- Gate debug logs; no eager string interpolation in log calls
+- Do not change log/error messages consumers may depend on
 
-## 6. Skills Quality (you-got-skills)
+**Go (formicary)**
+- `make build && make test` pass before any deploy
+- Verify PUT API responses with GET (PUT may return 200 without persisting)
+- Do not break Slack route parsing or `extractFlags`
+- `Service` struct changes stay backward-compatible (`ToContainer` passes only `Command`)
 
-- MUST NEVER edit `~/.claude/skills/` — always edit `/Users/sbhatti/workplace/you-got-skills/` and push
-- MUST keep `shared/*.md` refs resolvable — `_inline_shared_refs()` depends on exact paths
-- MUST keep infra skills (e.g., `integ-tests`) in `ai-dev-tools/.claude/skills/`, not you-got-skills
-- MUST ensure skill changes work with both GH and Jira/BB tracker variants
+**Skills (you-got-skills)**
+- NEVER edit `~/.claude/skills/`; edit `/Users/sbhatti/workplace/you-got-skills/`
+- Keep `shared/*.md` refs resolvable (`_inline_shared_refs()` needs exact paths)
+- Infra skills (e.g., `integ-tests`) live in `ai-dev-tools/.claude/skills/`
+- Skill changes work for both GH and Jira/BB variants
 
-## 7. Security & Privacy
+## 6. Reliability & Robustness
 
-- MUST review all multi-tenant isolation changes for correctness
-- MUST not include ANY private info — no internal project names, repos, or IPs in code, docs, or skills
-- MUST verify no secrets or private references leak into any artifact, report, or Slack post
-- MUST not expose credentials in log output, error messages, or artifact files
+- Every error is handled or propagated with context; none swallowed; failure messages say what failed and why
+- External calls (API, git, S3, LLM) have timeouts and bounded retries with backoff; retried operations are idempotent
+- Partial failure: if one task in a pipeline fails, is cleanup done and are artifacts left consistent? Is a rerun safe?
+- Inputs from Slack, PRs and tickets are validated; untrusted text never reaches a shell or prompt unescaped
+- Failures are diagnosable: logs carry job/task IDs and enough context to debug without reproducing
+- No resource leaks (processes, files, containers, goroutines)
 
-## 8. Testing — Full Pyramid, No Shortcuts
+## 7. Risk & Reversibility
 
-- MUST follow the testing pyramid in order: unit → pod functional → e2e — NEVER skip levels
-- MUST verify all changes by running tests — full regression, data-driven assertions only, no hunches
-- MUST not break existing tests — use stash to validate assumptions before changing
-- MUST test real behavior via actual method calls and side effects — minimize mocks
-- MUST keep tests simple, robust, not brittle/flaky — no timing/sleep-based assertions, no concurrency races
-- MUST test interfaces not internals; same code paths as production — no test-only flags/params/DI
-- MUST not use grep to validate test correctness
-- MUST ensure pod test manifests mirror formicary YAML volume/env configuration exactly — false greens from divergent pod specs are the most dangerous bugs
+- Assess risk by domain, not just the diff: failure modes, blast radius, debuggability
+- State how to roll back (revert, config change, data migration) and what mitigates risk (flag, dry-run, canary job, alert), or that nothing does
+- Backward compatibility of configs, flags, routes, YAML and artifact formats is preserved or the break is called out
+- Review depth scales with risk: high-risk or unfamiliar areas get a deeper pass, a pair review, or a walkthrough
 
-## 9. Performance, Scalability & Resource Budgets
+## 8. Security & Privacy
 
-- MUST evaluate at scale — millions of requests, large data sizes; no memory bloat or CPU waste
-- MUST review container memory limits: main container vs service sidecars, JVM startup peaks vs steady state
-- MUST consider blast radius, backward compatibility, cost of change
-- MUST simplify implementation to scale easily — could this be done simpler?
-- MUST not waste node resources (e.g., 2G main container when 512Mi suffices for pure HTTP)
-- MUST review concurrency settings — check `max_concurrency` defaults won't serialize jobs
-- MUST think about partial failure: what happens when one task in a multi-task pipeline fails? Does cleanup happen? Are artifacts left in a consistent state?
+- NO secrets, tokens, PII, internal project names, private repos or IPs in code, docs, skills, reports, Slack posts, logs, error messages or artifacts (especially for public repos)
+- Multi-tenant isolation changes are reviewed for correctness
+- New dependencies, images, and downloaded scripts are justified, pinned, and from trusted sources
+- Least privilege for tokens, RBAC and k8s secrets
 
-## 10. Documentation & Consistency
+## 9. Testing & Verifiability
 
-- MUST update docs, READMEs, and examples in every affected repo
-- MUST update PROJECT_CONTEXT.md when adding new workflows, fixing bugs, or discovering gotchas
-- MUST keep all three repos' documentation consistent — a YAML change that adds a new env var must be reflected in the script that reads it and the skill that depends on it
-- MUST document new scripts with usage examples
+- Pyramid in order, never skipping a level: unit → pod functional → e2e
+- Run the full regression; assertions are data-driven, no hunches; existing tests stay green (use stash to validate assumptions)
+- Test real behavior through public interfaces and the production code path; minimize mocks; no test-only flags, params or DI
+- No sleeps, timing assertions or concurrency races; do not use grep to validate test correctness
+- Pod test manifests mirror formicary YAML volumes/env exactly (divergent specs give false greens)
+- Guard against tautological tests: expected values come from the spec, not a restatement of the implementation; a shared misunderstanding between generated code and generated tests is only performative rigor
+- Prefer stronger verification where cheap (property-based, golden-file, table-driven edge cases) and review whether the verification is adequate, not only green
+- Every bug fix has a regression test that fails without the fix; look for the same bug elsewhere
 
-## 11. Review Discipline
+## 10. Performance & Resource Budgets
 
-- MUST provide feedback with specific code references, file paths, and line numbers
-- MUST explain why each fix is needed
-- MUST double-check all feedback — no hallucinations, no false positives
-- MUST verify feedback against both the diff AND the existing implementation
-- MUST use available review skills (`/ygs-code-review`) for structured checklist coverage
+- Evaluate at scale (many requests, large data); no memory bloat or CPU waste
+- Right-size container limits: main vs sidecar, startup peaks vs steady state (e.g., helper container 256Mi hard cap; do not give 2G where 512Mi suffices)
+- Check `max_concurrency` defaults will not serialize jobs
+- Consider cost of change and whether a simpler implementation scales better
+
+## 11. Documentation
+
+- Update docs, READMEs and examples in every affected repo, and keep them consistent: a new env var appears in the YAML, the script that reads it, and the skill that depends on it
+- New scripts include usage examples
+- Update `PROJECT_CONTEXT.md` for new workflows, bug fixes and discovered gotchas
+
+## 12. Author Obligations (Before Requesting Review)
+
+Self-review is the most important review; reviewers do not replace it.
+
+- A human reads every line of the diff before review, including LLM-generated code
+- Explicitly ask the LLM to simplify, then re-read the result yourself
+- Write comments, PR descriptions and review replies yourself; do not paste LLM output
+- PR description orients the reviewer: what and why, riskiest vs mechanical parts, open questions, review already done (self, LLM-assisted, pair), how it was verified
+- Keep PRs to one coherent concern; split refactors from behavior changes and explain the refactor's motivation
+- Mark WIP or rough work as such before soliciting review
+
+## 13. Reviewer Discipline
+
+- Give specific feedback with file paths and line numbers, and explain why each fix is needed
+- Verify every finding against both the diff AND the existing implementation: no hallucinations, no false positives
+- Use review skills (`/ygs-code-review`) for structured coverage, then verify, prioritize (blocker / should-fix / nit) and rephrase findings in your own words; never forward raw LLM output
+- Ask whether a comment is truly helpful or merely "not how I'd write it", and whether the change is in scope; the author decides what to change
+- Look beyond defects: accidental complexity, doppelgängers of a fixed bug, pre-existing defects (file separately, don't expand scope)
+- Say what you did not review
