@@ -441,7 +441,7 @@ curl -s -X POST "$FORMICARY_URL/api/jobs/requests" \
 
 # Team filtering is OFF unless --team is given (org-config defaults for team/board are ignored by the audit)
 @ai-agent pr-audit --team                          # your default Jira team, looked up from your Slack e-mail (Jira only; nothing is filtered if it cannot be found)
-@ai-agent pr-audit --team "Distributed Management"  # a Jira team; quote names with spaces
+@ai-agent pr-audit --team "Platform Team"  # a Jira team; quote names with spaces
 @ai-agent pr-audit --team alice,bob               # scope to PRs by these GitHub logins/Jira display names
 @ai-agent pr-audit --milestone sprint-5            # GitHub: scope to milestone
 @ai-agent pr-audit --n-prs 40                      # max PRs to analyze (default NPrs = 50)
@@ -726,7 +726,7 @@ Mention the bot in any channel it has been invited to:
 | `@bot standup` | Compact daily brief: board status, per-person status, risks, discussion | `ai-standup-jira` / `ai-standup-gh` |
 | `@bot status` | Same as standup | `ai-standup-jira` |
 | `@bot risk` / `@bot risks` | Ranked sprint risks: stale work, PR bottlenecks, dependency chains | `ai-adhoc` |
-| `@bot prs [--me]` | Open PRs grouped by author vs reviewer, sorted by age; `--me` = only PRs you wrote or were asked to review | `ai-adhoc` |
+| `@bot prs [--reviewing] [--me]` | The active sprint's PRs (bot PRs that name a sprint ticket included), grouped by status and sorted by age; `--reviewing` adds your recently active (14 days, non-draft) review PRs; `--me` = only PRs you wrote or review | `ai-adhoc` |
 | `@bot open prs` / `@bot open-prs` / `@bot pr dashboard` | Full open-PR dashboard with risk tiers, CI, blast radius, age, reviewer health | `ai-open-prs` |
 | `@bot review queue` | Same as prs | `ai-adhoc` |
 | `@bot resync-prs` / `@bot sync-prs` | Merge base into your open PRs, verify diff, push if clean. `--dry-run` to report without pushing | `ai-resync-prs` |
@@ -1140,7 +1140,7 @@ python3 scripts/slack/slack_repl.py --dry-run
 |---|---|---|
 | `@bot standup` | `ai-standup-jira` | `SlackChannel`, `SlackThreadTs` |
 | `@bot status` | same as standup | — |
-| `@bot prs [--me]` | `ai-adhoc` (ygs-pr-queue) | `Skill=ygs-pr-queue`, `DefaultTracker`, `RawArgs` (pass-through) |
+| `@bot prs [--reviewing] [--me]` | `ai-adhoc` (ygs-pr-queue) | `Skill=ygs-pr-queue`, `DefaultTracker`, `RawArgs` (pass-through) |
 | `@bot risk` / `@bot risks` | `ai-adhoc` (ygs-risk-scan) | `Skill=ygs-risk-scan` |
 | `@bot review <github-pr-url>` | `ai-gh-review` | `PRUrl=<url>` |
 | `@bot review <bitbucket-pr-url>` | `ai-jira-review` | `PRUrl=<url>` |

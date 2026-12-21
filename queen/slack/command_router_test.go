@@ -755,3 +755,34 @@ func TestShippedRoutes_PrAudit(t *testing.T) {
 		require.Equal(t, args, res.Trailing, c.text)
 	}
 }
+
+// TestShippedRoutes_FlagsReachTheJob loads the real docs/examples/slack-routes.json: prs, standup and open-prs hand the whole
+// text after the trigger to the job as RawArgs (their scripts own the flag parsing), so --me, --reviewing, --repo, --label and
+// --target-branch are never split into job params or dropped.
+func TestShippedRoutes_FlagsReachTheJob(t *testing.T) {
+	b, err := os.ReadFile("../../docs/examples/slack-routes.json")
+	require.NoError(t, err)
+	var routes []config.SlackRouteConfig
+	require.NoError(t, json.Unmarshal(b, &routes))
+	router := NewCommandRouter(routes)
+
+	cases := []struct{ text, jobType, trailing string }{
+		{"prs", "ai-adhoc", ""},
+		{"prs --reviewing", "ai-adhoc", "--reviewing"},
+		{"prs --me --reviewing", "ai-adhoc", "--me --reviewing"},
+		{"open prs --reviewing", "ai-adhoc", "--reviewing"},
+		{"gh prs --me", "ai-adhoc", "--me"},
+		{"jira pr queue --reviewing --me", "ai-adhoc", "--reviewing --me"},
+		{"standup --me", "ai-standup-jira", "--me"},
+		{"open-prs --repo https://bitbucket.org/o/r --label ready --target-branch main", "ai-open-prs", "--repo https://bitbucket.org/o/r --label ready --target-branch main"},
+	}
+	for _, c := range cases {
+		res, builtin, err := router.Route(c.text)
+		require.NoError(t, err, c.text)
+		require.False(t, builtin, c.text)
+		require.Equal(t, c.jobType, res.JobType, c.text)
+		require.Equal(t, "RawArgs", res.IdVar, c.text)
+		require.True(t, res.PassThroughArgs, c.text)
+		require.Equal(t, c.trailing, res.Trailing, c.text)
+	}
+}
