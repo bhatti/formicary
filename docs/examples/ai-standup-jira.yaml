@@ -28,6 +28,9 @@ timeout: 900s
 
 job_variables:
   SlackThreadTs: ""
+  # Slack text after the trigger and the requesting user (reserved param); empty for cron runs, which report on the whole team.
+  RawArgs: ""
+  UserTag: ""
   SlackChannel: ""
   StandupTeamMembers: ""
   # JiraBoards: set to your board ID (from /boards/<ID> in the Jira URL) to skip
@@ -96,6 +99,9 @@ tasks:
     BITBUCKET_REPO: "{{.BitbucketRepo}}"
     SLACK_CHANNEL: "{{.SlackChannel}}"
     STANDUP_TEAM_MEMBERS: "{{.StandupTeamMembers}}"
+    # Slack text after the trigger (e.g. "--me") and the requesting Slack user: scripts.common.scope narrows the report to that person.
+    SLACK_MESSAGE: "{{.RawArgs | yamlq}}"
+    SLACK_USER_TAG: "{{.UserTag}}"
     STANDUP_LOOKBACK_HOURS: "{{.StandupLookbackHours}}"
     STANDUP_STALE_DAYS: "{{.StandupStaleDays}}"
     AI_DEV_TOOLS_DEBUG: "{{.AiDevToolsDebug}}"

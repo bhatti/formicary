@@ -29,7 +29,7 @@ max_concurrency: 5
 timeout: 3600s
 
 variables:
-  RepoUrl:
+  RawArgs:
     type: STRING
     required: false
 
@@ -58,9 +58,8 @@ tasks:
     WORKSPACE_DIR: /workspace
     GH_ORG: "{{.GitHubOrg}}"
     GH_REPO: "{{.GitHubRepo}}"
-    CODEBASE_REPO_URL: "{{.RepoUrl}}"
     BASE_BRANCH: "{{.BaseBranch}}"
-    SLACK_MESSAGE: "{{.SlackMessage}}"
+    SLACK_MESSAGE: "{{.RawArgs | yamlq}}"
     DEFAULT_TRACKER: "{{.DefaultTracker}}"
     BITBUCKET_WORKSPACE: "{{.BitbucketWorkspace}}"
     BITBUCKET_REPO: "{{.BitbucketRepo}}"
@@ -159,8 +158,7 @@ tasks:
 
 job_variables:
   BaseBranch: "main"
-  RepoUrl: ""
-  SlackMessage: ""
+  RawArgs: ""
   AiDevToolsDebug: ""
   FormicaryPublicURL: ""
   SlackChannel: ""

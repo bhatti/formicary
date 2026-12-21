@@ -87,6 +87,8 @@ tasks:
     FORMICARY_PUBLIC_URL: "{{.FormicaryPublicURL}}"
     JOB_TYPE: "ai-adhoc"
     JOB_ID: "{{.JobID}}"
+    SLACK_MESSAGE: "{{.RawArgs | yamlq}}"
+    SLACK_USER_TAG: "{{.UserTag}}"
 
   script:
     - python -c "from scripts.common.bootstrap import ensure_debug_mode; ensure_debug_mode()" 2>/dev/null || true
@@ -205,6 +207,8 @@ tasks:
 job_variables:
   Skill: "ygs-standup"
   Prompt: ""
+  RawArgs: ""
+  UserTag: ""
   SlackChannel: ""
   SlackThreadTs: ""
   StandupTeamMembers: ""
