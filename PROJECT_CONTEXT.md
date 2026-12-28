@@ -215,6 +215,12 @@ Reports render through one kit: `ai-dev-tools/scripts/common/dashboard/` (`theme
 
 ---
 
+## Pending Requests of Disabled Job Definitions (2026-12-28)
+
+`Disabled` on a job definition is runtime state (`yaml:"-"`), set only through the dashboard/API (`POST /api/jobs/definitions/:id/{enable,disable}`); re-uploading the YAML (`deploy-ai-workflows.sh`) does not change it. A request submitted for a disabled definition (for example from Slack) is accepted, stays `PENDING` with no error and no execution, and is scheduled once the definition is enabled. `JobManager.GetJobRequest` now sets a read-time `pending_reason` (`types.JobRequest.PendingReason`, `gorm:"-"`, never stored) for that case; the dashboard request page (`public/views/jobs/req/view.html`) shows it as a red alert linking to the definition, and the API returns it. There is deliberately no Enable button on the request page: enabling is global (every queued request and the cron schedule), so it stays on the definitions page. When a job is `PENDING` and nothing runs, check `disabled` on the definition first.
+
+---
+
 ## PR Report Consistency (2026-10-27)
 
 All PR reports (`pr-risk`, `prs`, `open-prs`, `mq`, `pr-audit`, `code-audit`) render through `pr_metrics` (per-PR table and single-PR table) and `pr_classify.build_metrics_dashboard` (the one multi-PR dashboard). Rules: no Title/description column in per-PR tables (the title is the hover text of the PR link, the Jira summary that of the Jira link: `[#12](url "title")`); the DORA rows are always present and say `n/a` + why without 3+ merged PRs (open-PR reports never have them; they get Defect Rate (proxy) and Feature:Bug instead); a `null` model-assessed metric is "not assessed" (`—`), never 0 and never dropped. Gotchas: `code-audit` used to skip the PR-level dashboard rows whenever the model wrote its own dashboard table (it is now stripped and regenerated, like pr-audit); `design_metrics` nulls used to render as green zeros; verbosity/erosion thresholds live in `you-got-skills/skills/shared/sloppiness-metrics.md` and the audit scripts must follow it. Bug/CFR numbers separate escaped (post-release) from pre-release defects: `scripts/common/defect_origin.py` assumes a defect fix fixes released code (confidence low, "assumed") unless labels, branch names, wording or a feature-branch target say otherwise, and reports show the confidence counts; CFR counts escaped merged defects only. Single-PR reports take `sloppiness` (`verbosity_pct`, `high_cc_functions`) from `findings.json`. Docs: `ai-dev-tools/docs/pr-metrics.md`.

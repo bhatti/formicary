@@ -66,6 +66,9 @@ message JobRequest {
   // cascade_cancel marks this child job for automatic cancellation when its parent job is cancelled.
   // Always set to true by the FORK_JOB tasklet — all forked children are cascade-cancelled.
   bool cascade_cancel = 34 [(formicary.v1.tags) = "json:\"cascade_cancel\" gorm:\"cascade_cancel\""];
+  // pending_reason explains why a PENDING request is not being scheduled when an operator can fix it
+  // (for example, its job definition is disabled). Computed on read, never stored; empty otherwise.
+  string pending_reason = 35 [(formicary.v1.tags) = "yaml:\"-\" json:\"pending_reason,omitempty\" gorm:\"-\""];
 }
 
 // TriggerJobRequestBody is the optional JSON body accepted by

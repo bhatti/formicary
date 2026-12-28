@@ -10,6 +10,17 @@
   </div>
 </div>
 
+{{if .PendingReason}}
+<div class="alert alert-danger d-flex align-items-center mb-3" role="alert">
+  <i class="ti ti-alert-triangle me-2"></i>
+  <div>
+    <strong>Not being scheduled.</strong> {{.PendingReason}}
+    Enable it on the <a href="/dashboard/jobs/definitions" class="alert-link">job definitions</a> page
+    (or open <a href="/dashboard/jobs/definitions/{{.JobType}}" class="alert-link">{{.JobType}}</a>), and the request will be scheduled.
+  </div>
+</div>
+{{end}}
+
 <ul class="nav nav-tabs mb-3" id="job-details" role="tablist">
   <li class="nav-item" role="presentation">
     <a class="nav-link active" id="job-context-tab-1" data-bs-toggle="tab" href="#job-context-tabs-1"

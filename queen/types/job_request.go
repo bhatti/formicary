@@ -161,6 +161,9 @@ type JobRequest struct {
 	ErrorCode string `json:"error_code"`
 	// ErrorMessage captures error message at the end of job execution if it fails
 	ErrorMessage string `json:"error_message"`
+	// PendingReason explains, when the cause is something an operator can fix, why a PENDING request is not scheduled
+	// (e.g. its job definition is disabled). It is computed when the request is read and never stored.
+	PendingReason string `yaml:"-" json:"pending_reason,omitempty" gorm:"-"`
 	// CurrentTask defines manual approval task
 	CurrentTask string `json:"current_task"`
 	// Params are passed with job request

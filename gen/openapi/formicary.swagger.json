@@ -7428,6 +7428,10 @@
         "cascade_cancel": {
           "type": "boolean",
           "description": "cascade_cancel marks this child job for automatic cancellation when its parent job is cancelled.\nAlways set to true by the FORK_JOB tasklet — all forked children are cascade-cancelled."
+        },
+        "pending_reason": {
+          "type": "string",
+          "description": "pending_reason explains why a PENDING request is not being scheduled when an operator can fix it\n(for example, its job definition is disabled). Computed on read, never stored; empty otherwise."
         }
       },
       "description": "JobRequest represents a user's request to execute a job definition."

@@ -711,7 +711,23 @@ func (jm *JobManager) GetJobRequest(
 			}
 		}
 	}
+	jm.explainPending(qc, request)
 	return request, nil
+}
+
+// explainPending sets request.PendingReason when a PENDING request is stuck because its job definition is disabled. A disabled
+// definition is never scheduled and the request carries no error, so without this the request just reads PENDING. Computed at read
+// time, never stored: it must disappear as soon as the definition is enabled.
+func (jm *JobManager) explainPending(qc *common.QueryContext, request *types.JobRequest) {
+	request.PendingReason = ""
+	if !request.Pending() {
+		return
+	}
+	jobDef, err := jm.GetJobDefinition(qc, request.JobDefinitionID)
+	if err != nil || !jobDef.Disabled {
+		return
+	}
+	request.PendingReason = fmt.Sprintf("Job definition %s is disabled, so this request will not be scheduled until it is enabled.", jobDef.JobType)
 }
 
 // GetJobRequestByUserKey finds a job-request by its user-defined key.

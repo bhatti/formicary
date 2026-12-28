@@ -347,6 +347,7 @@ func toProtoJobRequest(jr *queenTypes.JobRequest) *protoQueen.JobRequest {
 		QuickSearch:        jr.QuickSearch,
 		ErrorCode:          jr.ErrorCode,
 		ErrorMessage:       jr.ErrorMessage,
+		PendingReason:      jr.PendingReason,
 		CurrentTask:        jr.CurrentTask,
 		ScheduledAt:        timestamppb.New(jr.ScheduledAt),
 		CreatedAt:          timestamppb.New(jr.CreatedAt),
