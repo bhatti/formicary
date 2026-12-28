@@ -569,7 +569,7 @@ job submission params  >  org configs  >  user configs  >  job_variables (YAML d
 `job_variables` in the YAML are **defaults only**. Set them to safe fallback values.
 Use org configs (`--set-configs`) or job params to override per environment.
 
-**Example:** `BitbucketRepoBranch: "main"` in the YAML is the fallback. Setting org config `BitbucketRepoBranch=dev` overrides it for every job in that org — no YAML change needed.
+**Example:** `BitbucketRepoBranch: "main"` in the YAML is the fallback. Setting org config `BitbucketRepoBranch=release/4.20` overrides it for every job in that org — no YAML change needed.
 
 **Do NOT** remove variables from the environment section to work around this — the override chain is intentional.
 
@@ -585,7 +585,7 @@ Use org configs (`--set-configs`) or job params to override per environment.
 | `GitHubRepo` | `""` | GitHub repo — forwarded to the skill as `$GH_REPO` |
 | `ExtraSkillsRepos` | `""` | Extra skill repos to install (comma-separated URLs or `skills-cli:org/repo`) |
 | `CodebaseRepoUrl` | `""` | Optional: shallow-clone a repo into `/workspace/repo` before the skill runs |
-| `BitbucketRepoBranch` | `"main"` | Default branch for Bitbucket repos (override via org config, e.g. `dev`) |
+| `BitbucketRepoBranch` | `"main"` | Default branch for Bitbucket repos (override via org config, e.g. `release/4.20`) |
 | `GitHubRepoBranch` | `"main"` | Default branch for GitHub repos (typically `main`) |
 
 **Why `MaxClaudeProcessTimeout` matters:** without it, the Claude CLI process runs until the task timeout fires (25 minutes), with no graceful shutdown. Setting it to `task_timeout - 150s` lets Claude finish its current turn and write the status JSON before the container is killed.

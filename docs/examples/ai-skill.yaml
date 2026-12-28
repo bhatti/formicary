@@ -271,7 +271,7 @@ job_variables:
   # Bitbucket — set via org configs
   BitbucketWorkspace: ""
   BitbucketRepo: ""
-  BitbucketRepoBranch: "dev"
+  BitbucketRepoBranch: "main"
   # Formicary UI
   FormicaryPublicURL: ""
   ClaudeUseBedrock: "1"

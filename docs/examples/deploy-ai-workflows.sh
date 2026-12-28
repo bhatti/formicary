@@ -354,6 +354,12 @@ if [[ "$SET_CONFIGS" == true ]]; then
     set_org_config "ClaudeUseBedrock"        "$USE_BEDROCK"
     set_org_config "ClaudeSkipBedrockAuth"   "1"
     set_org_config "AnthropicBedrockBaseUrl" "$BEDROCK_URL"
+    # Job pods do not share the deployer's DNS search domain: a single-label host (http://gateway/...) resolves on a laptop
+    # but is NXDOMAIN in a pod, and every claude run then dies with "API Error ... (ENOTFOUND)" after ~4 minutes of retries.
+    bedrock_host="${BEDROCK_URL#*://}"; bedrock_host="${bedrock_host%%[/:]*}"
+    if [[ -n "$bedrock_host" && "$bedrock_host" != *.* && "$bedrock_host" != "localhost" ]]; then
+      echo "WARNING: AnthropicBedrockBaseUrl host '$bedrock_host' is a short name; job pods may not resolve it. Use its fully qualified name." >&2
+    fi
   fi
   [[ -n "$GIT_USER_NAME" ]]  && set_org_config "GitUserName"      "$GIT_USER_NAME"
   [[ -n "$GIT_USER_EMAIL" ]] && set_org_config "GitUserEmail"     "$GIT_USER_EMAIL"
@@ -375,7 +381,7 @@ if [[ "$SET_CONFIGS" == true ]]; then
   [[ -n "${EXTRA_SKILLS_REPOS:-}" ]]   && set_org_config "ExtraSkillsRepos"   "${EXTRA_SKILLS_REPOS}"   "false"
   [[ -n "${MAX_CLAUDE_PROCESS_TIMEOUT:-}" ]] && set_org_config "MaxClaudeProcessTimeout" "${MAX_CLAUDE_PROCESS_TIMEOUT}" "false"
   # Codebase audit defaults (can be overridden per-job via org configs or job params).
-  # BitbucketRepoBranch: default branch for Bitbucket repos (e.g. dev, master).
+  # BitbucketRepoBranch: default branch for Bitbucket repos (typically main).
   # GitHubRepoBranch: default branch for GitHub repos (typically main).
   # Formicary variable resolution: job params > org configs > job_variables (YAML defaults).
   set_org_config "BitbucketRepoBranch" "${BB_REPO_BRANCH:-${REPO_BRANCH:-main}}" "false"

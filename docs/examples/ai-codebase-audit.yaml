@@ -10,7 +10,7 @@
 #   ./deploy-ai-workflows.sh --create-k8s-secret --set-configs
 #
 # Org-config keys (set via deploy-ai-workflows.sh --set-configs):
-#   BitbucketRepoBranch   default branch for Bitbucket repos (default: main; set to e.g. dev via org config)
+#   BitbucketRepoBranch   default branch for Bitbucket repos (default: main; override via org config)
 #   GitHubRepoBranch      default branch for GitHub repos (default: main)
 #   NCommits     commits to analyze (default: 1000)
 #   AuditFocus   focus dimension: all|architecture|security|tests|duplicates|health|sloppiness
