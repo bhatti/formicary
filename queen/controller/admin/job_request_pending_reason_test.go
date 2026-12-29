@@ -17,7 +17,7 @@ func setRequestState(t *testing.T, f *approvalControllerFixture, state common.Re
 		Where("id = ?", f.savedReq.ID).Update("job_state", string(state)).Error)
 }
 
-// A request queued for a disabled definition reads PENDING with no error; every read path must say why, and stop once enabled.
+// A request queued for a disabled definition reads PENDING with no error; the single-request read (GetJobRequest, used by the view page and the API) says why and stops once enabled; list queries do not compute it.
 func Test_ShouldExplainPendingRequestOfDisabledJobDefinition(t *testing.T) {
 	f := newApprovalControllerFixture(t, nil)
 	setRequestState(t, f, common.PENDING)

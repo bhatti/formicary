@@ -724,7 +724,11 @@ func (jm *JobManager) explainPending(qc *common.QueryContext, request *types.Job
 		return
 	}
 	jobDef, err := jm.GetJobDefinition(qc, request.JobDefinitionID)
-	if err != nil || !jobDef.Disabled {
+	if err != nil {
+		logrus.WithFields(logrus.Fields{"Component": "JobManager", "RequestID": request.ID, "Error": err}).Warn("could not load job definition to explain a pending request")
+		return
+	}
+	if !jobDef.Disabled {
 		return
 	}
 	request.PendingReason = fmt.Sprintf("Job definition %s is disabled, so this request will not be scheduled until it is enabled.", jobDef.JobType)
@@ -989,15 +993,15 @@ func (jm *JobManager) CastApprovalVote(ctx context.Context,
 	go jm.sendApprovalNotification(ctx, qc, updatedRequest, voteRequest, status)
 
 	logrus.WithFields(logrus.Fields{
-		"Component":  "JobManager",
-		"RequestID":  voteRequest.RequestID,
-		"TaskType":   voteRequest.TaskType,
-		"VoterID":    voteRequest.VoterID,
-		"Decision":   voteRequest.Decision,
-		"Approvals":  status.ApprovalsReceived,
-		"MinNeeded":  status.MinApprovalsRequired,
-		"Quorum":     status.QuorumReached,
-		"Rejected":   status.Rejected,
+		"Component": "JobManager",
+		"RequestID": voteRequest.RequestID,
+		"TaskType":  voteRequest.TaskType,
+		"VoterID":   voteRequest.VoterID,
+		"Decision":  voteRequest.Decision,
+		"Approvals": status.ApprovalsReceived,
+		"MinNeeded": status.MinApprovalsRequired,
+		"Quorum":    status.QuorumReached,
+		"Rejected":  status.Rejected,
 	}).Infof("Approval vote cast")
 
 	return status, nil
@@ -1381,7 +1385,6 @@ func (jm *JobManager) SubmitJob(jobType string, description string, params map[s
 	}).Infof("submitted job via template SubmitJob")
 	return saved.ID, nil
 }
-
 
 // UserOrgExecuting return count of executing jobs by user and org
 func (jm *JobManager) UserOrgExecuting(req types.IJobRequestSummary) (int, int) {

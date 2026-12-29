@@ -7,6 +7,7 @@ Reviews serve responsibility, teamwork, rigor and empathy: the goal is a better 
 
 - Plan is fully implemented to prod grade: code, tests, docs, READMEs (you-got-skills, ai-dev-tools, `docs/examples`), Slack route help/docs, and configs for any new prompt
 - No TODOs without a tracked ticket, no unused flags
+- Goal-fit: the change serves a top goal in `.ygs/goals.md` (or the status file), does not conflict with in-flight work or a blocker, and meets that goal's verification bar; a missing goals file is stated, never invented
 
 ## 1. Design & Cross-Repo Alignment
 
@@ -49,7 +50,7 @@ Reviews serve responsibility, teamwork, rigor and empathy: the goal is a better 
 
 **Python (ai-dev-tools)**
 - `sys.exit(1)` on meaningful failures; silent exit 0 hides failures from formicary
-- Embed skills with `_load_skill_md()` + `_inline_shared_refs()`; never invoke the Skill tool in scripts
+- Load skills only through `scripts.common.skills.load_skill_md` (it inlines shared refs and the project-goals block); no private loaders; never invoke the Skill tool in scripts
 - Gate debug logs; no eager string interpolation in log calls
 - Do not change log/error messages consumers may depend on
 
@@ -98,6 +99,7 @@ Reviews serve responsibility, teamwork, rigor and empathy: the goal is a better 
 - Guard against tautological tests: expected values come from the spec, not a restatement of the implementation; a shared misunderstanding between generated code and generated tests is only performative rigor
 - Prefer stronger verification where cheap (property-based, golden-file, table-driven edge cases) and review whether the verification is adequate, not only green
 - Every bug fix has a regression test that fails without the fix; look for the same bug elsewhere
+- Findings cite the engineering principle by id (`you-got-skills/skills/shared/engineering-principles.md`); a defect class caught in review gets a pre-merge gate (type, lint, test), not only a fix
 
 ## 10. Performance & Resource Budgets
 
